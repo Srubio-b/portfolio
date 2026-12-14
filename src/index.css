@@ -1,23 +1,19 @@
 :root {
-  --bg: #f6f8f7;
-  --surface: #ffffff;
-  --surface-tinted: #ebf1ef;
-  --ink: #0f171a;
-  --ink-secondary: #435358;
-  --ink-muted: #64747a;
-  --accent: #0f5c58;
-  --accent-hover: #0a4643;
-  --accent-soft: #e3f0ee;
-  --border: #d9e2df;
-  --border-strong: #c2d0cc;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 26, 0.04);
-  --shadow-md: 0 10px 30px rgba(15, 23, 26, 0.06);
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --paper: #f3efe8;
+  --paper-elevated: #faf8f4;
+  --paper-tint: #ebe5da;
+  --ink: #1c1b18;
+  --ink-soft: #575249;
+  --ink-faint: #7b7569;
+  --moss: #2d5a43;
+  --moss-deep: #1e402f;
+  --moss-wash: #e2ebe5;
+  --terracotta: #b85d3b;
+  --rule: #d9d1c3;
+  --rule-strong: #bfb5a3;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 *,
@@ -31,6 +27,7 @@
 html {
   scroll-behavior: smooth;
   font-size: 16px;
+  background-color: var(--paper);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -47,17 +44,42 @@ html {
 
 body {
   font-family: var(--font-body);
-  background-color: var(--bg);
+  background-color: var(--paper);
   color: var(--ink);
-  line-height: 1.6;
+  line-height: 1.62;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--moss);
   overflow-x: hidden;
+}
+
+::selection {
+  background-color: var(--moss);
+  color: var(--paper-elevated);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--paper);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+  border-radius: 999px;
+  border: 2px solid var(--paper);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-faint);
 }
 
 a {
   color: inherit;
   text-decoration: none;
+  text-underline-offset: 4px;
 }
 
 button,
@@ -68,6 +90,6 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--moss);
   outline-offset: 3px;
 }

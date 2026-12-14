@@ -1,48 +1,185 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import emailjs from '@emailjs/browser';
 import { CONTENT, PROFILE } from './data/portfolioData';
 import {
   ArrowUpRightIcon,
-  CloseIcon,
   DownloadIcon,
   GitHubIcon,
   LinkedInIcon,
   MailIcon,
-  MapPinIcon,
-  MenuIcon,
 } from './components/Icons';
 import './App.css';
 
+function formatColombiaTime() {
+  try {
+    return new Intl.DateTimeFormat('es-CO', {
+      timeZone: 'America/Bogota',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+  } catch {
+    return '';
+  }
+}
+
 function App() {
   const [lang, setLang] = useState('es');
-  const [activeFilter, setActiveFilter] = useState('all');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [formState, setFormState] = useState('idle'); // idle | sending | success | error
+  const [selectedProjectId, setSelectedProjectId] = useState('travel-app');
+  const [clock, setClock] = useState(formatColombiaTime);
+  const [recentRepos, setRecentRepos] = useState([]);
+  const [reposLoading, setReposLoading] = useState(true);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState('');
+  const [paletteIndex, setPaletteIndex] = useState(0);
+  const [toast, setToast] = useState('');
+  const [formState, setFormState] = useState('idle');
+
   const formRef = useRef(null);
+  const paletteInputRef = useRef(null);
 
   const t = CONTENT[lang];
   const activeCv = lang === 'es' ? PROFILE.cvEs : PROFILE.cvEn;
 
-  const featuredProject = t.projects.items.find((p) => p.featured);
-  const otherProjects = t.projects.items.filter((p) => {
-    if (p.featured) return false;
-    if (activeFilter === 'all') return true;
-    return p.category === activeFilter;
-  });
+  const activeProject = useMemo(
+    () => t.work.items.find((p) => p.id === selectedProjectId) || t.work.items[0],
+    [t.work.items, selectedProjectId]
+  );
 
-  const showFeatured =
-    featuredProject && (activeFilter === 'all' || activeFilter === featuredProject.category);
+  // Live Colombia clock
+  useEffect(() => {
+    const id = setInterval(() => setClock(formatColombiaTime()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Fetch live recent GitHub repositories (with silent graceful fallback)
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`https://api.github.com/users/${PROFILE.handle}/repos?sort=updated&per_page=4`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data)) {
+          setRecentRepos(
+            data
+              .filter((r) => !r.fork && r.name.toLowerCase() !== PROFILE.handle.toLowerCase())
+              .slice(0, 3)
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setReposLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const showToast = useCallback((message) => {
+    setToast(message);
+    setTimeout(() => setToast(''), 2400);
+  }, []);
+
+  const copyEmail = useCallback(() => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(PROFILE.email).catch(() => {});
+    }
+    showToast(CONTENT[lang].hero.copiedEmail);
+  }, [lang, showToast]);
+
+  const filteredActions = useMemo(() => {
+    const q = paletteQuery.trim().toLowerCase();
+    if (!q) return t.palette.actions;
+    return t.palette.actions.filter(
+      (a) => a.label.toLowerCase().includes(q) || a.group.toLowerCase().includes(q)
+    );
+  }, [paletteQuery, t.palette.actions]);
+
+  const runPaletteAction = useCallback(
+    (actionId) => {
+      setPaletteOpen(false);
+      setPaletteQuery('');
+      switch (actionId) {
+        case 'projects':
+          document.getElementById('proyectos')?.scrollIntoView({ behavior: 'smooth' });
+          break;
+        case 'experience':
+          document.getElementById('recorrido')?.scrollIntoView({ behavior: 'smooth' });
+          break;
+        case 'tools':
+          document.getElementById('herramientas')?.scrollIntoView({ behavior: 'smooth' });
+          break;
+        case 'contact':
+          document.getElementById('contacto')?.scrollIntoView({ behavior: 'smooth' });
+          break;
+        case 'copy-email':
+          copyEmail();
+          break;
+        case 'cv-es':
+          window.open(PROFILE.cvEs, '_blank', 'noopener,noreferrer');
+          break;
+        case 'cv-en':
+          window.open(PROFILE.cvEn, '_blank', 'noopener,noreferrer');
+          break;
+        case 'toggle-lang':
+          setLang((prev) => (prev === 'es' ? 'en' : 'es'));
+          break;
+        case 'github':
+          window.open(PROFILE.github, '_blank', 'noopener,noreferrer');
+          break;
+        case 'linkedin':
+          window.open(PROFILE.linkedin, '_blank', 'noopener,noreferrer');
+          break;
+        default:
+          break;
+      }
+    },
+    [copyEmail]
+  );
+
+  // Global Ctrl+K / Cmd+K shortcut
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+        setPaletteIndex(0);
+      } else if (e.key === 'Escape' && paletteOpen) {
+        setPaletteOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [paletteOpen]);
+
+  useEffect(() => {
+    if (paletteOpen) {
+      setTimeout(() => paletteInputRef.current?.focus(), 20);
+    }
+  }, [paletteOpen]);
+
+  const handlePaletteKey = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setPaletteIndex((i) => Math.min(i + 1, Math.max(filteredActions.length - 1, 0)));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setPaletteIndex((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter' && filteredActions[paletteIndex]) {
+      e.preventDefault();
+      runPaletteAction(filteredActions[paletteIndex].id);
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     setFormState('sending');
-
     emailjs
       .sendForm('service_iuw558p', 'template_9oquswo', formRef.current, 'WHIa0hjVLqXIXv3L1')
       .then(
         () => {
           setFormState('success');
-          if (formRef.current) formRef.current.reset();
+          formRef.current?.reset();
         },
         () => {
           setFormState('error');
@@ -51,325 +188,283 @@ function App() {
   };
 
   return (
-    <div className="site-shell">
-      <header className="site-header">
-        <div className="container header-inner">
-          <a href="#top" className="brand">
-            <span className="brand-mark">SR</span>
-            <span>{PROFILE.shortName}</span>
-          </a>
+    <div className="page-frame">
+      <header className="topbar">
+        <div className="wrap topbar-inner">
+          <div className="topbar-left">
+            <a href="#top" className="wordmark">
+              {PROFILE.shortName}
+            </a>
+            {clock && (
+              <span className="live-clock" aria-label="Local time in Colombia">
+                {PROFILE.city} · {clock} COT
+              </span>
+            )}
+          </div>
 
-          <nav className="nav-links" aria-label="Primary navigation">
-            <a href="#proyectos">{t.nav.projects}</a>
-            <a href="#experiencia">{t.nav.experience}</a>
-            <a href="#habilidades">{t.nav.skills}</a>
+          <nav className="topbar-nav" aria-label="Navegación principal">
+            <a href="#proyectos">{t.nav.work}</a>
+            <a href="#recorrido">{t.nav.experience}</a>
+            <a href="#herramientas">{t.nav.tools}</a>
             <a href="#contacto">{t.nav.contact}</a>
           </nav>
 
-          <div className="header-actions">
-            <div className="lang-toggle" role="group" aria-label="Language switcher">
+          <div className="topbar-controls">
+            <button
+              type="button"
+              className="cmd-trigger"
+              onClick={() => {
+                setPaletteOpen(true);
+                setPaletteIndex(0);
+              }}
+            >
+              <span>{t.nav.cmdHint}</span>
+              <span className="kbd">Ctrl K</span>
+            </button>
+
+            <div className="lang-switch" role="group" aria-label="Idioma">
               <button
                 type="button"
-                className={`lang-btn ${lang === 'es' ? 'active' : ''}`}
+                className={lang === 'es' ? 'active' : ''}
                 onClick={() => setLang('es')}
               >
                 ES
               </button>
+              <span aria-hidden="true">/</span>
               <button
                 type="button"
-                className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
+                className={lang === 'en' ? 'active' : ''}
                 onClick={() => setLang('en')}
               >
                 EN
               </button>
             </div>
-
-            <a
-              href={activeCv}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary btn-sm header-cv-btn"
-            >
-              <DownloadIcon size={15} />
-              <span>{t.nav.downloadCv}</span>
-            </a>
-
-            <button
-              type="button"
-              className="mobile-menu-btn"
-              aria-label="Toggle menu"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-            >
-              {mobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
-            </button>
           </div>
         </div>
-
-        <nav className={`mobile-drawer ${mobileMenuOpen ? 'open' : ''}`} aria-label="Mobile navigation">
-          <a href="#proyectos" onClick={() => setMobileMenuOpen(false)}>
-            {t.nav.projects}
-          </a>
-          <a href="#experiencia" onClick={() => setMobileMenuOpen(false)}>
-            {t.nav.experience}
-          </a>
-          <a href="#habilidades" onClick={() => setMobileMenuOpen(false)}>
-            {t.nav.skills}
-          </a>
-          <a href="#contacto" onClick={() => setMobileMenuOpen(false)}>
-            {t.nav.contact}
-          </a>
-          <a
-            href={activeCv}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary btn-sm"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            <DownloadIcon size={15} />
-            <span>{t.nav.downloadCv}</span>
-          </a>
-        </nav>
       </header>
 
       <main id="top">
         {/* Hero */}
-        <section className="hero-section">
-          <div className="container hero-grid">
+        <section className="hero">
+          <div className="wrap hero-layout">
             <div>
-              <div className="status-pill">
-                <span className="status-dot" />
-                <span>{t.hero.badge}</span>
-              </div>
-              <h1 className="hero-title">{t.hero.title}</h1>
-              <p className="hero-subtitle">{t.hero.subtitle}</p>
+              <h1 className="hero-headline">
+                {t.hero.headlineBefore}
+                <em>{t.hero.headlineItalic}</em>
+                {t.hero.headlineAfter}
+              </h1>
+              <p className="hero-intro">{t.hero.intro}</p>
 
               <div className="hero-actions">
-                <a href="#proyectos" className="btn btn-primary">
-                  <span>{t.hero.ctaPrimary}</span>
+                <a href="#proyectos" className="btn-ink">
+                  <span>{t.hero.ctaWork}</span>
                   <ArrowUpRightIcon size={16} />
                 </a>
                 <a
                   href={activeCv}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn btn-secondary"
+                  className="text-action"
                 >
-                  <DownloadIcon size={16} />
-                  <span>{t.hero.ctaSecondary}</span>
+                  <DownloadIcon size={15} />
+                  <span>{t.hero.ctaCv}</span>
                 </a>
-              </div>
-
-              <div className="hero-socials">
-                <a
-                  href={PROFILE.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="icon-link"
-                >
-                  <GitHubIcon size={18} />
-                  <span>GitHub</span>
-                </a>
-                <a
-                  href={PROFILE.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="icon-link"
-                >
-                  <LinkedInIcon size={18} />
-                  <span>LinkedIn</span>
-                </a>
-                <a href={`mailto:${PROFILE.email}`} className="icon-link">
-                  <MailIcon size={18} />
-                  <span>{PROFILE.email}</span>
-                </a>
+                <button type="button" className="text-action" onClick={copyEmail}>
+                  <MailIcon size={15} />
+                  <span>{t.hero.copyEmail}</span>
+                </button>
               </div>
             </div>
 
-            <aside className="hero-panel" aria-label={t.hero.panelTitle}>
-              <div className="hero-panel-header">
-                <span className="hero-panel-title">{t.hero.panelTitle}</span>
-                <span className="project-year">2026</span>
+            <aside className="now-column">
+              <div className="now-label">{t.hero.nowLabel}</div>
+              <p className="now-text">{t.hero.nowText}</p>
+              <div className="now-links">
+                <a href={PROFILE.github} target="_blank" rel="noopener noreferrer">
+                  <GitHubIcon size={16} />
+                  <span>GitHub</span>
+                </a>
+                <a href={PROFILE.linkedin} target="_blank" rel="noopener noreferrer">
+                  <LinkedInIcon size={16} />
+                  <span>LinkedIn</span>
+                </a>
               </div>
-              <ul className="hero-panel-list">
-                {t.hero.panelItems.map((item) => (
-                  <li key={item.label}>
-                    <span className="panel-label">{item.label}</span>
-                    <span className="panel-value">{item.value}</span>
-                  </li>
-                ))}
-              </ul>
             </aside>
           </div>
         </section>
 
-        {/* Projects */}
-        <section id="proyectos" className="section-block">
-          <div className="container">
-            <div className="projects-top-bar">
-              <div className="section-header">
-                <span className="section-eyebrow">{t.projects.eyebrow}</span>
-                <h2 className="section-title">{t.projects.title}</h2>
-                <p className="section-subtitle">{t.projects.subtitle}</p>
-              </div>
+        {/* Live GitHub Strip */}
+        <div className="github-strip">
+          <div className="wrap github-strip-inner">
+            <span className="github-strip-label">
+              <GitHubIcon size={15} />
+              <span>{t.github.label}</span>
+            </span>
 
-              <div className="filter-group" role="tablist" aria-label="Project filters">
-                {t.projects.filters.map((filter) => (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeFilter === filter.id}
-                    className={`filter-btn ${activeFilter === filter.id ? 'active' : ''}`}
-                    onClick={() => setActiveFilter(filter.id)}
-                  >
-                    {filter.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {showFeatured && (
-              <article className="featured-card">
-                <div>
-                  <div className="featured-meta">
-                    <span className="featured-badge">{t.projects.featuredBadge}</span>
-                    <span className="project-year">{featuredProject.year}</span>
-                  </div>
-                  <h3 className="featured-title">{featuredProject.title}</h3>
-                  <p className="project-summary">{featuredProject.summary}</p>
-                  <div className="tag-row">
-                    {featuredProject.stack.map((tech) => (
-                      <span key={tech} className="tech-tag">
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
+            <div className="github-repos-inline">
+              {reposLoading ? (
+                <span className="github-repo-lang">{t.github.loading}</span>
+              ) : recentRepos.length > 0 ? (
+                recentRepos.map((repo) => (
                   <a
-                    href={featuredProject.repo}
+                    key={repo.id}
+                    href={repo.html_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn btn-primary btn-sm"
+                    className="github-repo-pill"
                   >
-                    <GitHubIcon size={16} />
-                    <span>{t.projects.codeLabel}</span>
-                    <ArrowUpRightIcon size={15} />
+                    <span>{repo.name}</span>
+                    {repo.language && <span className="github-repo-lang">{repo.language}</span>}
                   </a>
+                ))
+              ) : (
+                <a
+                  href={PROFILE.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="github-repo-pill"
+                >
+                  {t.github.fallback}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Interactive Project Workbench */}
+        <section id="proyectos" className="band">
+          <div className="wrap">
+            <div className="band-head">
+              <h2 className="band-title">{t.work.title}</h2>
+              <p className="band-subtitle">{t.work.subtitle}</p>
+            </div>
+
+            <div className="workbench">
+              <div className="project-index" role="tablist" aria-label={t.work.title}>
+                {t.work.items.map((item) => {
+                  const isActive = item.id === activeProject.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={`project-row ${isActive ? 'active' : ''}`}
+                      onClick={() => setSelectedProjectId(item.id)}
+                      onMouseEnter={() => setSelectedProjectId(item.id)}
+                    >
+                      <span>
+                        <span className="project-row-name">{item.name}</span>
+                        <span className="project-row-meta">
+                          {item.client} · {item.role}
+                        </span>
+                      </span>
+                      <span className="project-row-year">{item.year}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <article className="project-stage" role="tabpanel" aria-live="polite">
+                <div className="stage-top">
+                  <span className="stage-role">
+                    {activeProject.client} · {activeProject.role}
+                  </span>
+                  <span className="project-row-year">{activeProject.year}</span>
                 </div>
 
-                <div className="architecture-box">
-                  <div className="architecture-label">{t.projects.architectureLabel}</div>
-                  <ul className="architecture-list">
-                    {featuredProject.highlights.map((item) => (
-                      <li key={item}>{item}</li>
+                <h3 className="stage-title">{activeProject.name}</h3>
+                <p className="stage-summary">{activeProject.summary}</p>
+
+                <div className="stage-block">
+                  <div className="stage-block-label">{t.work.contextLabel}</div>
+                  <p className="stage-context">{activeProject.context}</p>
+                </div>
+
+                <div className="stage-block">
+                  <div className="stage-block-label">{t.work.decisionsLabel}</div>
+                  <ul className="stage-decisions">
+                    {activeProject.decisions.map((decision) => (
+                      <li key={decision}>{decision}</li>
                     ))}
                   </ul>
                 </div>
-              </article>
-            )}
 
-            {otherProjects.length > 0 && (
-              <div className="projects-grid">
-                {otherProjects.map((project) => (
-                  <article key={project.id} className="project-card">
-                    <div>
-                      <div className="project-card-top">
-                        <h3 className="project-card-title">{project.title}</h3>
-                        <span className="project-year">{project.year}</span>
-                      </div>
-                      <p className="project-summary">{project.summary}</p>
-                    </div>
-                    <div>
-                      <div className="tag-row">
-                        {project.stack.map((tech) => (
-                          <span key={tech} className="tech-tag">
-                            {tech}
-                          </span>
-                        ))}
-                      </div>
-                      <a
-                        href={project.repo}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="project-link"
-                      >
-                        <GitHubIcon size={15} />
-                        <span>{t.projects.codeLabel}</span>
-                        <ArrowUpRightIcon size={14} />
-                      </a>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Experience & Education */}
-        <section id="experiencia" className="section-block">
-          <div className="container">
-            <div className="section-header">
-              <span className="section-eyebrow">{t.experience.eyebrow}</span>
-              <h2 className="section-title">{t.experience.title}</h2>
-              <p className="section-subtitle">{t.experience.subtitle}</p>
-            </div>
-
-            <div className="experience-layout">
-              <div className="timeline">
-                {t.experience.roles.map((item) => (
-                  <article key={item.company} className="role-card">
-                    <div className="role-header">
-                      <h3 className="role-title">{item.role}</h3>
-                      <span className="role-period">{item.period}</span>
-                    </div>
-                    <div className="role-company">{item.company}</div>
-                    <ul className="role-bullets">
-                      {item.bullets.map((bullet) => (
-                        <li key={bullet}>{bullet}</li>
-                      ))}
-                    </ul>
-                  </article>
-                ))}
-              </div>
-
-              <aside className="education-panel">
-                <h3 className="education-panel-title">{t.experience.educationTitle}</h3>
-                <ul className="education-list">
-                  {t.experience.education.map((edu) => (
-                    <li key={edu.title} className="education-item">
-                      <div>
-                        <span className="edu-name">{edu.title}</span>
-                        <span className="edu-org">{edu.org}</span>
-                      </div>
-                      <span className="edu-year">{edu.year}</span>
-                    </li>
+                <div className="stage-stack">
+                  {activeProject.stack.map((tech) => (
+                    <span key={tech}>{tech}</span>
                   ))}
-                </ul>
-              </aside>
+                </div>
+
+                <div className="stage-footer">
+                  <a
+                    href={activeProject.repo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-action"
+                  >
+                    <GitHubIcon size={15} />
+                    <span>{t.work.repoCta}</span>
+                    <ArrowUpRightIcon size={14} />
+                  </a>
+                </div>
+              </article>
             </div>
           </div>
         </section>
 
-        {/* Skills */}
-        <section id="habilidades" className="section-block">
-          <div className="container">
-            <div className="section-header">
-              <span className="section-eyebrow">{t.skills.eyebrow}</span>
-              <h2 className="section-title">{t.skills.title}</h2>
-              <p className="section-subtitle">{t.skills.subtitle}</p>
+        {/* Experience Ledger */}
+        <section id="recorrido" className="band">
+          <div className="wrap">
+            <div className="band-head">
+              <h2 className="band-title">{t.experience.title}</h2>
             </div>
 
-            <div className="skills-grid">
-              {t.skills.groups.map((group) => (
-                <div key={group.name} className="skill-card">
-                  <h3 className="skill-card-title">{group.name}</h3>
-                  <div className="skill-pills">
-                    {group.items.map((skill) => (
-                      <span key={skill} className="skill-pill">
-                        {skill}
-                      </span>
-                    ))}
+            <div className="ledger">
+              {t.experience.roles.map((item) => (
+                <article key={item.company} className="ledger-row">
+                  <div>
+                    <span className="ledger-period">{item.period}</span>
+                    <span className="ledger-company">{item.company}</span>
                   </div>
+                  <div>
+                    <h3 className="ledger-role">{item.role}</h3>
+                    <p className="ledger-desc">{item.description}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className="education-strip">
+              <h3 className="sub-heading">{t.experience.educationTitle}</h3>
+              <div className="edu-grid">
+                {t.experience.education.map((edu) => (
+                  <div key={edu.title} className="edu-row">
+                    <div>
+                      <span className="edu-title">{edu.title}</span>
+                      <span className="edu-place">{edu.place}</span>
+                    </div>
+                    <span className="edu-year">{edu.year}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Tools */}
+        <section id="herramientas" className="band">
+          <div className="wrap">
+            <div className="band-head">
+              <h2 className="band-title">{t.tools.title}</h2>
+              <p className="band-subtitle">{t.tools.note}</p>
+            </div>
+
+            <div className="tools-ledger">
+              {t.tools.rows.map((row) => (
+                <div key={row.area} className="tools-row">
+                  <span className="tools-area">{row.area}</span>
+                  <span className="tools-items">{row.items}</span>
                 </div>
               ))}
             </div>
@@ -377,133 +472,117 @@ function App() {
         </section>
 
         {/* Contact */}
-        <section id="contacto" className="section-block">
-          <div className="container contact-grid">
+        <section id="contacto" className="band">
+          <div className="wrap contact-layout">
             <div>
-              <span className="section-eyebrow">{t.contact.eyebrow}</span>
-              <h2 className="section-title">{t.contact.title}</h2>
-              <p className="section-subtitle">{t.contact.subtitle}</p>
+              <h2 className="band-title">{t.contact.title}</h2>
+              <p className="contact-lead">{t.contact.lead}</p>
 
-              <div className="contact-info-list">
-                <div className="contact-info-item">
-                  <span className="contact-info-icon">
-                    <MailIcon size={18} />
-                  </span>
-                  <div>
-                    <span className="contact-info-label">Email</span>
-                    <a href={`mailto:${PROFILE.email}`}>{PROFILE.email}</a>
-                  </div>
+              <div className="contact-direct">
+                <div className="contact-direct-row">
+                  <a href={`mailto:${PROFILE.email}`} className="text-action">
+                    {PROFILE.email}
+                  </a>
+                  <button type="button" className="text-action" onClick={copyEmail}>
+                    {t.hero.copyEmail}
+                  </button>
                 </div>
-                <div className="contact-info-item">
-                  <span className="contact-info-icon">
-                    <MapPinIcon size={18} />
-                  </span>
-                  <div>
-                    <span className="contact-info-label">{t.contact.locationLabel}</span>
-                    <span>{t.contact.locationValue}</span>
-                  </div>
-                </div>
+                <span className="project-row-meta">{PROFILE.city}</span>
               </div>
 
-              <div className="cv-downloads">
-                <span className="contact-info-label">{t.contact.cvSectionLabel}</span>
-                <div className="cv-buttons">
+              <div>
+                <span className="cv-block-label">{t.contact.cvLabel}</span>
+                <div className="cv-links">
                   <a
                     href={PROFILE.cvEs}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn btn-secondary btn-sm"
+                    className="text-action"
                   >
-                    <DownloadIcon size={15} />
-                    <span>{t.contact.cvEsLabel}</span>
+                    <DownloadIcon size={14} />
+                    <span>{t.contact.cvEs}</span>
                   </a>
                   <a
                     href={PROFILE.cvEn}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn btn-secondary btn-sm"
+                    className="text-action"
                   >
-                    <DownloadIcon size={15} />
-                    <span>{t.contact.cvEnLabel}</span>
+                    <DownloadIcon size={14} />
+                    <span>{t.contact.cvEn}</span>
                   </a>
                 </div>
               </div>
             </div>
 
-            <div className="contact-form-card">
-              <form ref={formRef} onSubmit={handleSubmit}>
-                <div className="form-grid">
-                  <div className="form-field">
-                    <label htmlFor="contact-name">{t.contact.form.name}</label>
-                    <input
-                      id="contact-name"
-                      type="text"
-                      name="name"
-                      placeholder={t.contact.form.namePlaceholder}
-                      required
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="contact-email">{t.contact.form.email}</label>
-                    <input
-                      id="contact-email"
-                      type="email"
-                      name="email_id"
-                      placeholder={t.contact.form.emailPlaceholder}
-                      required
-                    />
-                  </div>
-                  <div className="form-field full">
-                    <label htmlFor="contact-subject">{t.contact.form.subject}</label>
-                    <input
-                      id="contact-subject"
-                      type="text"
-                      name="subject"
-                      placeholder={t.contact.form.subjectPlaceholder}
-                      required
-                    />
-                  </div>
-                  <div className="form-field full">
-                    <label htmlFor="contact-message">{t.contact.form.message}</label>
-                    <textarea
-                      id="contact-message"
-                      name="message"
-                      placeholder={t.contact.form.messagePlaceholder}
-                      required
-                    />
-                  </div>
-                </div>
+            <form ref={formRef} onSubmit={handleSubmit} className="minimal-form">
+              <div className="field">
+                <label htmlFor="f-name">{t.contact.form.name}</label>
+                <input
+                  id="f-name"
+                  type="text"
+                  name="name"
+                  placeholder={t.contact.form.namePh}
+                  required
+                />
+              </div>
 
-                <div className="form-footer">
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={formState === 'sending'}
-                  >
-                    {formState === 'sending' ? t.contact.form.sending : t.contact.form.submit}
-                  </button>
+              <div className="field">
+                <label htmlFor="f-email">{t.contact.form.email}</label>
+                <input
+                  id="f-email"
+                  type="email"
+                  name="email_id"
+                  placeholder={t.contact.form.emailPh}
+                  required
+                />
+              </div>
 
-                  {formState === 'success' && (
-                    <div className="form-status success" role="status">
-                      {t.contact.form.success}
-                    </div>
-                  )}
-                  {formState === 'error' && (
-                    <div className="form-status error" role="alert">
-                      {t.contact.form.error}
-                    </div>
-                  )}
-                </div>
-              </form>
-            </div>
+              <div className="field full">
+                <label htmlFor="f-subject">{t.contact.form.subject}</label>
+                <input
+                  id="f-subject"
+                  type="text"
+                  name="subject"
+                  placeholder={t.contact.form.subjectPh}
+                  required
+                />
+              </div>
+
+              <div className="field full">
+                <label htmlFor="f-message">{t.contact.form.message}</label>
+                <textarea
+                  id="f-message"
+                  name="message"
+                  placeholder={t.contact.form.messagePh}
+                  required
+                />
+              </div>
+
+              <div className="form-submit-row">
+                <button type="submit" className="btn-ink" disabled={formState === 'sending'}>
+                  {formState === 'sending' ? t.contact.form.sending : t.contact.form.submit}
+                </button>
+                {formState === 'success' && (
+                  <p className="form-feedback success" role="status">
+                    {t.contact.form.success}
+                  </p>
+                )}
+                {formState === 'error' && (
+                  <p className="form-feedback error" role="alert">
+                    {t.contact.form.error}
+                  </p>
+                )}
+              </div>
+            </form>
           </div>
         </section>
       </main>
 
       <footer className="site-footer">
-        <div className="container footer-inner">
+        <div className="wrap footer-inner">
           <span>
-            © {new Date().getFullYear()} {t.footer.rights}
+            © {new Date().getFullYear()} {PROFILE.name}
           </span>
           <div className="footer-links">
             <a href={PROFILE.github} target="_blank" rel="noopener noreferrer">
@@ -516,6 +595,61 @@ function App() {
           </div>
         </div>
       </footer>
+
+      {/* Command Palette (Ctrl+K) */}
+      {paletteOpen && (
+        <div
+          className="palette-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Command palette"
+          onClick={() => setPaletteOpen(false)}
+        >
+          <div className="palette-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="palette-input-wrap">
+              <input
+                ref={paletteInputRef}
+                type="text"
+                className="palette-input"
+                value={paletteQuery}
+                onChange={(e) => {
+                  setPaletteQuery(e.target.value);
+                  setPaletteIndex(0);
+                }}
+                onKeyDown={handlePaletteKey}
+                placeholder={t.palette.placeholder}
+              />
+              <span className="kbd">{t.palette.hint}</span>
+            </div>
+
+            {filteredActions.length > 0 ? (
+              <ul className="palette-list">
+                {filteredActions.map((action, idx) => (
+                  <li key={action.id}>
+                    <button
+                      type="button"
+                      className={`palette-item ${idx === paletteIndex ? 'selected' : ''}`}
+                      onMouseEnter={() => setPaletteIndex(idx)}
+                      onClick={() => runPaletteAction(action.id)}
+                    >
+                      <span>{action.label}</span>
+                      <span className="palette-group">{action.group}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="palette-empty">{t.palette.empty}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
