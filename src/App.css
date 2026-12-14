@@ -478,10 +478,11 @@
 }
 
 .stage-decisions li::before {
-  content: '—';
+  content: '·';
   position: absolute;
-  left: 0;
-  color: var(--terracotta);
+  left: 2px;
+  font-weight: 700;
+  color: var(--moss);
 }
 
 .stage-stack {

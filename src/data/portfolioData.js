@@ -20,11 +20,9 @@ export const CONTENT = {
       cmdHint: 'Atajos',
     },
     hero: {
-      headlineBefore: 'Construyo software web que resuelve problemas reales — y ',
-      headlineItalic: 'automatizo',
-      headlineAfter: ' lo que nadie debería hacer a mano.',
+      headline: 'Desarrollo software web y automatizo procesos para equipos y negocios.',
       intro:
-        'Soy Santiago Rubio, desarrollador Full Stack desde Antioquia, Colombia. Me muevo cómodo entre React, Next.js, TypeScript, Node.js, PHP/Laravel y bases de datos SQL y NoSQL. Hoy combino desarrollo web con automatización en n8n y flujos de ingeniería asistidos por IA (Antigravity con Skills y servidores MCP).',
+        'Soy Santiago Rubio, desarrollador Full Stack en Antioquia, Colombia. Trabajo con React, Next.js, TypeScript, Node.js, PHP/Laravel y bases de datos SQL y NoSQL, combinando desarrollo web con automatización en n8n y flujos asistidos por IA (Antigravity con Skills y servidores MCP).',
       nowLabel: 'Ahora mismo',
       nowText:
         'Desarrollando Travel App para L&A Viajes y Aventuras, terminando Análisis y Desarrollo de Software en el SENA y abierto a integrarme a un equipo Full Stack.',
@@ -146,14 +144,14 @@ export const CONTENT = {
             'Construyo de principio a fin Travel App con Next.js, TypeScript, Tailwind CSS y Supabase (PostgreSQL), apoyándome en automatizaciones con n8n y flujos de ingeniería con IA (Antigravity con Skills y servidores MCP).',
         },
         {
-          period: 'Jul 2023 — Ago 2024',
+          period: 'Jul 2023 - Ago 2024',
           company: 'Grupo Geard',
           role: 'Analista de Desarrollo',
           description:
             'Mantuve y evolucioné más de 4 sitios corporativos en producción (WordPress, PHP, JS). Mejoré tiempos de carga en picos de alto tráfico optimizando plugins y ajustando servidores en DigitalOcean, automaticé captación de leads y correos con workflows en HubSpot CRM y administré bases de datos MySQL.',
         },
         {
-          period: 'Sep 2022 — Mar 2023',
+          period: 'Sep 2022 - Mar 2023',
           company: 'PROtalento',
           role: 'Desarrollador Full Stack (Práctica de Bootcamp)',
           description:
@@ -239,11 +237,9 @@ export const CONTENT = {
       cmdHint: 'Menu',
     },
     hero: {
-      headlineBefore: 'I build web software that solves real problems — and ',
-      headlineItalic: 'automate',
-      headlineAfter: ' the work nobody should do by hand.',
+      headline: 'I build web software and automate workflows for teams and businesses.',
       intro:
-        "I'm Santiago Rubio, a Full Stack developer based in Antioquia, Colombia. I work comfortably across React, Next.js, TypeScript, Node.js, PHP/Laravel, and SQL & NoSQL databases — pairing web engineering with n8n automation and AI-assisted workflows (Antigravity with Skills and MCP servers).",
+        "I'm Santiago Rubio, a Full Stack developer based in Antioquia, Colombia. I work across React, Next.js, TypeScript, Node.js, PHP/Laravel, and SQL & NoSQL databases, pairing web engineering with n8n automation and AI-assisted workflows (Antigravity with Skills and MCP servers).",
       nowLabel: 'Right now',
       nowText:
         'Building Travel App for L&A Viajes y Aventuras, completing Software Analysis & Development at SENA, and open to joining a Full Stack engineering team.',
@@ -365,14 +361,14 @@ export const CONTENT = {
             'Designing and shipping Travel App end-to-end with Next.js, TypeScript, Tailwind CSS, and Supabase (PostgreSQL), supported by n8n automations and AI-assisted workflows (Antigravity with Skills and MCP servers).',
         },
         {
-          period: 'Jul 2023 — Aug 2024',
+          period: 'Jul 2023 - Aug 2024',
           company: 'Grupo Geard',
           role: 'Development Analyst',
           description:
             'Maintained and evolved 4+ production corporate sites (WordPress, PHP, JS). Improved load times during traffic peaks by optimizing plugins and tuning DigitalOcean servers, automated lead capture and emails via HubSpot CRM workflows, and managed MySQL databases.',
         },
         {
-          period: 'Sep 2022 — Mar 2023',
+          period: 'Sep 2022 - Mar 2023',
           company: 'PROtalento',
           role: 'Full Stack Developer (Bootcamp Capstone)',
           description:
@@ -427,7 +423,7 @@ export const CONTENT = {
         messagePh: 'Tell me briefly what you are building...',
         submit: 'Send message',
         sending: 'Sending...',
-        success: 'Message sent. Thanks for reaching out — I will reply shortly.',
+        success: 'Message sent. Thanks for reaching out, I will reply shortly.',
         error: 'Could not send right now. You can email me directly at santiago.rubio.baena.22@gmail.com.',
       },
     },

@@ -248,11 +248,7 @@ function App() {
         <section className="hero">
           <div className="wrap hero-layout">
             <div>
-              <h1 className="hero-headline">
-                {t.hero.headlineBefore}
-                <em>{t.hero.headlineItalic}</em>
-                {t.hero.headlineAfter}
-              </h1>
+              <h1 className="hero-headline">{t.hero.headline}</h1>
               <p className="hero-intro">{t.hero.intro}</p>
 
               <div className="hero-actions">
